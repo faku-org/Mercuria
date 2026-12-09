@@ -104,6 +104,15 @@ function entropiaShannon(texto: string): number {
   return entropia;
 }
 
+/**
+ * Minúsculas y sin diacríticos, solo para medir la entropía de sanidad. Sin plegado, mezclar
+ * mayúsculas con tildes reparte las frecuencias entre más símbolos y sube la entropía de una
+ * descripción real por encima de la banda (un falso `entropia_alta`).
+ */
+function plegarTexto(texto: string): string {
+  return texto.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
 /** Verifica largo y entropía. Devuelve el motivo de rechazo o `null` si el texto es sano. */
 function verificarSanidad(texto: string): MotivoRechazo | null {
   const limpio = limpiarTexto(texto);
@@ -111,7 +120,7 @@ function verificarSanidad(texto: string): MotivoRechazo | null {
   if (largo < LARGO_MINIMO) return "demasiado_corto";
   if (largo > LARGO_MAXIMO) return "demasiado_largo";
   if (largo >= LARGO_MINIMO_ENTROPIA) {
-    const entropia = entropiaShannon(limpio);
+    const entropia = entropiaShannon(plegarTexto(limpio));
     if (entropia < ENTROPIA_MINIMA) return "entropia_baja";
     if (entropia > ENTROPIA_MAXIMA) return "entropia_alta";
   }
@@ -124,10 +133,7 @@ function verificarSanidad(texto: string): MotivoRechazo | null {
 
 /** Minúsculas y sin tildes (la ñ pasa a n). Los términos del léxico se normalizan igual. */
 function normalizar(texto: string): string {
-  return texto
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
+  return texto.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
 /**

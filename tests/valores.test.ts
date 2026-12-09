@@ -137,6 +137,27 @@ describe("sanidad del texto", () => {
     const teclado = azar("qwertyuiopasdfghjklzxcvbnm", 200, 3);
     expect(extraerValores(teclado)).toEqual({ ok: false, motivo: "entropia_alta" });
   });
+
+  test("letras, alfanumérico y teclado al azar siguen rechazados por entropía alta tras plegar", () => {
+    const letras = azar("abcdefghijklmnopqrstuvwxyz", 200, 1);
+    const alfanumerico = azar(
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+      200,
+      2,
+    );
+    const teclado = azar("qwertyuiopasdfghjklzxcvbnm", 200, 3);
+    for (const texto of [letras, alfanumerico, teclado]) {
+      expect(extraerValores(texto)).toEqual({ ok: false, motivo: "entropia_alta" });
+    }
+  });
+
+  test("una descripción real con mayúsculas y tildes no sale por entropía alta", () => {
+    const mixta =
+      "NUESTRA MISIÓN ES LA INNOVACIÓN: investigación científica, desarrollo de nuevas tecnologías y laboratorios de vanguardia para descubrir lo que viene.";
+    const resultado = extraerValores(mixta);
+    expectOk(resultado);
+    expect(resultado.dominantes).toContain("innovacion");
+  });
 });
 
 describe("extraerValores con el extractor léxico", () => {
