@@ -1,0 +1,31 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # Runner hosted de GitHub a propósito: las PRs de forks no deben correr
+    # código en el runner self-hosted de la org (mismo criterio que mybooks).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - run: bun install --frozen-lockfile
+
+      # typecheck (tsc --noEmit)
+      - run: bun run check
+
+      - run: bun run lint
+
+      - run: bun run test
