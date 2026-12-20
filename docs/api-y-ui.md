@@ -205,7 +205,7 @@ El servicio corre como `mercuria.service` (systemd, loopback `127.0.0.1:3011`) d
 
 1. `bun install` → `tsc` → `bun test` → `bun run web:build`.
 2. Release nuevo en `/srv/mercuria/releases/<sha>` (rsync + `bun install --production`).
-3. Smoke test del candidato en el slot ocioso `:3012`, con base descartable.
+3. Smoke test del candidato en un puerto libre (3020-3099), con base descartable.
 4. Flip del symlink `/srv/mercuria/current` + `systemctl restart mercuria.service`.
 5. Verificación en `:3011`; si no responde, vuelve al release anterior.
 6. Poda de releases viejas (quedan el actual + 2).

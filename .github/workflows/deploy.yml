@@ -4,9 +4,9 @@ name: Deploy
 #
 # Prod corre desde /srv/mercuria/current (symlink al release) bajo el servicio
 # mercuria.service en 127.0.0.1:3011, detrás de nginx. Cada push arma un release
-# nuevo, lo levanta en el slot ocioso (:3012) con una base descartable para el
-# smoke test real, y recién ahí mueve el symlink y reinicia. Si prod no
-# responde, vuelve al release anterior.
+# nuevo, lo levanta en un puerto libre (rango 3020-3099) con una base
+# descartable para el smoke test real, y recién ahí mueve el symlink y
+# reinicia. Si prod no responde, vuelve al release anterior.
 on:
   push:
     branches: [main]
@@ -23,7 +23,8 @@ env:
   RAIZ: /srv/mercuria
   SERVICIO: mercuria
   PUERTO: "3011" # el que consume nginx
-  PUERTO_PRUEBA: "3012" # slot ocioso para probar el candidato
+  # El puerto del smoke test no es fijo: se elige libre en 3020-3099 dentro del
+  # step (otros servicios del VPS, como adastra-api-green, usan el 3012).
   # Base del mundo en prod: vive fuera del release para que sobreviva a los deploys.
   # El deploy NO la toca (el smoke test usa una descartable en $RUNNER_TEMP).
   DB_PROD: /home/hermes/srv-data/polimorfismo/mundo.db
@@ -76,18 +77,33 @@ jobs:
           echo "REL=$REL" >> "$GITHUB_ENV"
           echo "release ${GITHUB_SHA::7}: $(du -sh "$REL" | cut -f1)"
 
-      - name: Smoke test del candidato en :3012
+      - name: Smoke test del candidato (puerto libre)
         run: |
           set -euo pipefail
           LOG="$RUNNER_TEMP/candidato.log"
           DB_PRUEBA="$RUNNER_TEMP/smoke-${GITHUB_SHA::7}.db"
           rm -f "$DB_PRUEBA"*
 
+          # Un puerto fijo se pisa con cualquier otro servicio del VPS (el 3012
+          # lo publica adastra-api-green). Buscamos uno libre en el momento.
+          PUERTO_PRUEBA=""
+          for p in $(seq 3020 3099); do
+            if ! ss -H -ltn "sport = :$p" | grep -q .; then
+              PUERTO_PRUEBA="$p"
+              break
+            fi
+          done
+          if [ -z "$PUERTO_PRUEBA" ]; then
+            echo "::error::No hay puerto libre en 3020-3099 para el smoke test"
+            exit 1
+          fi
+          echo "smoke test del candidato en :$PUERTO_PRUEBA"
+
           # Base y simulación descartables: el candidato no toca el mundo real.
           PORT=$PUERTO_PRUEBA POLIMORFISMO_DB="$DB_PRUEBA" POLIMORFISMO_SIM_AUTOSTART=0 \
             $BUN run "$REL/src/server/index.ts" > "$LOG" 2>&1 &
           PID=$!
-          trap 'kill $PID 2>/dev/null || true' EXIT
+          trap 'kill $PID 2>/dev/null || true; wait $PID 2>/dev/null || true' EXIT
 
           for _ in $(seq 1 20); do
             if curl -fsS "http://127.0.0.1:$PUERTO_PRUEBA/api/salud" | grep -q '"web":true'; then
